@@ -1,0 +1,47 @@
+{
+  "contract": "0x18bA704782721794c1AAC06cEb44B3B1789ABD99",
+  "market_id": "0",
+  "question": "Was Python 3.13.0 officially released before November 1, 2024?",
+  "sources": [
+    "https://www.python.org/downloads/release/python-3130/",
+    "https://peps.python.org/pep-0719/"
+  ],
+  "outcome": "YES",
+  "rationale": "Source S1 states the release date for Python 3.13.0 is October 7, 2024, and Source S2 confirms the '3.13.0 final' release occurred on Monday, 2024-10-07, which is before November 1, 2024.",
+  "reachable": [
+    true,
+    true
+  ],
+  "yes_pool_wei": 300000000000000000,
+  "no_pool_wei": 100000000000000000,
+  "claim_payout_wei": 400000000000000000,
+  "txs": {
+    "create_market": {
+      "hash": "0x16960826b4f760c781a539317249bd31a6ba8a8027de7314f42001d44ed83952",
+      "consensus": "MAJORITY_AGREE",
+      "exec": "FINISHED_WITH_RETURN"
+    },
+    "stake_yes": {
+      "hash": "0x0d516c078c32b656dc59b26134bfb0a63192345af471365851ce3c91fc060c7f",
+      "consensus": "MAJORITY_AGREE",
+      "exec": "FINISHED_WITH_RETURN"
+    },
+    "stake_no": {
+      "hash": "0x9978cb22bcdda5b2474d11a820807e3e9ba64ff2560a07f24f8a8bca286f463a",
+      "consensus": "MAJORITY_AGREE",
+      "exec": "FINISHED_WITH_RETURN"
+    },
+    "resolve": {
+      "hash": "0x41cf682b3392471f128032555f275af11fbea82a63c114ce297a6ee5a1973151",
+      "consensus": "MAJORITY_AGREE",
+      "exec": "FINISHED_WITH_RETURN"
+    },
+    "claim": {
+      "hash": "0x1e01e261b469c6825154436f96eb8a518b5c8025e21824c16b3e6e609e8873fa",
+      "consensus": "MAJORITY_AGREE",
+      "exec": "FINISHED_WITH_RETURN"
+    }
+  },
+  "yes_staker": "0x3AFf645E4DbeEe747cD9BDE2cCEF4D4dB655d488",
+  "no_staker": "0xBdFED2b14aEaB437C7117f2270cd98731695D5fA"
+}

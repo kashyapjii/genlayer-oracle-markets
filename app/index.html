@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GenLayer Oracle Markets — news-resolved prediction markets</title>
+    <meta name="description" content="Yes/no prediction markets on any public question, settled by GenLayer validators reading the named news sources and agreeing on YES, NO or INVALID. Test GEN on studionet." />
+    <link rel="icon" type="image/png" href="./logo.png" />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <img src="./logo.png" alt="" width="52" height="52" />
+        <div>
+          <h1>GenLayer Oracle Markets</h1>
+          <p class="tag">Ask any yes/no question, name the sources that will settle it, stake test GEN. After the deadline GenLayer validators read those sources and must <b>agree on YES, NO or INVALID</b> before the pot pays out.</p>
+        </div>
+      </div>
+      <div id="wallet" class="wallet"></div>
+    </header>
+
+    <main>
+      <section class="panel" id="how">
+        <ol class="steps">
+          <li><b>Create</b><span>A yes/no question, optional resolution criteria, 1–3 public source URLs and a deadline. No admin, no price feed.</span></li>
+          <li><b>Stake</b><span>Back YES or NO with test GEN until the deadline. Pools set the implied odds.</span></li>
+          <li><b>Resolve</b><span>Anyone triggers it. Every validator fetches the sources and answers on its own; the result stands only if they agree.</span></li>
+          <li><b>Outcomes</b><span><b>YES / NO</b> pay winners pro-rata. <b>INVALID</b> refunds everyone. <b>Too early</b> keeps it open for a retry (max 3, then INVALID).</span></li>
+          <li><b>Claim</b><span>Winners claim stake × pot ÷ winning pool straight to their wallet.</span></li>
+        </ol>
+        <p class="small">Contract <a id="contract-link" target="_blank" rel="noopener"></a> on GenLayer studionet · test GEN only, no real money.</p>
+      </section>
+
+      <section>
+        <div class="list-head">
+          <h2>Markets</h2>
+          <div id="stats" class="stats"></div>
+          <button id="refresh" class="ghost">Refresh</button>
+        </div>
+        <div class="filters">
+          <button data-f="all" class="on">All</button><button data-f="trading">Trading</button><button data-f="resolve">Awaiting resolve</button>
+          <button data-f="resolved">Resolved</button><button data-f="mine">My positions</button>
+        </div>
+        <div id="markets"><p class="small">Loading markets from studionet…</p></div>
+      </section>
+
+      <section class="panel" id="create-panel">
+        <h2>Create a market</h2>
+        <form id="create-form">
+          <label>Yes/no question <span class="small">(10–280 chars)</span>
+            <input name="question" minlength="10" maxlength="280" required placeholder="Will Python 3.15.0 final be released before 1 November 2026?" /></label>
+          <label>Resolution criteria <span class="small">(optional: how to read edge cases, up to 1000 chars)</span>
+            <textarea name="criteria" rows="2" maxlength="1000" placeholder="YES only if python.org lists a final (not rc) 3.15.0 release dated before the date."></textarea></label>
+          <label>Resolution sources <span class="small">(1–3 public https pages validators will read at resolution time)</span>
+            <input name="s1" required placeholder="https://www.python.org/downloads/" />
+            <input name="s2" placeholder="https://… (optional)" />
+            <input name="s3" placeholder="https://… (optional)" /></label>
+          <label>Deadline <span class="small">(your local time; staking closes then and resolve opens)</span>
+            <input name="deadline" type="datetime-local" required /></label>
+          <button type="submit">Create market</button>
+          <div class="status" id="create-status"></div>
+        </form>
+      </section>
+    </main>
+
+    <footer class="small">
+      Built on <a href="https://genlayer.com" target="_blank" rel="noopener">GenLayer</a> ·
+      <a href="https://github.com/kashyapjii/genlayer-oracle-markets" target="_blank" rel="noopener">source</a> · studionet test GEN only
+    </footer>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
