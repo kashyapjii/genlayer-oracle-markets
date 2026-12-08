@@ -313,3 +313,75 @@ def test_validator_rejects_leader_error_and_tampered_results(
     # an outcome the leader invented
     bad3 = {"outcome": "MAYBE", "rationale": "x", "reachable": [True, True]}
     assert direct_vm.run_validator(leader_result=bad3) is False
+
+
+# ------------------------------------------------------- timeout refund path
+TIMEOUT_ISO = "2030-02-01T00:00:00Z"  # > DEADLINE + GRACE (30 days)
+
+
+def _assert_full_refunds_once(vm, c, mid, alice, bob, charlie):
+    m = c.get_market(mid)
+    assert m["status"] == "resolved" and m["outcome"] == "INVALID" and m["refund"] is True
+    for who, stake in ((alice, 3), (bob, 2), (charlie, 1)):
+        vm.sender = who
+        assert c.get_position(mid, _hex(who))["payout"] == stake * GEN
+        assert c.claim(mid) == stake * GEN
+        with vm.expect_revert("Already claimed"):
+            c.claim(mid)
+
+
+def test_timeout_refund_after_persistent_malformed_answers(
+    direct_vm, direct_deploy, direct_alice, direct_bob, direct_charlie
+):
+    c, mid = _staked(direct_vm, direct_deploy, direct_alice, direct_bob, direct_charlie)
+    _mock(direct_vm, {"answer": "garbage"})
+    for _ in range(3):  # oracle keeps failing: every resolve() reverts, nothing changes
+        with direct_vm.expect_revert("MALFORMED_ANSWER"):
+            c.resolve(mid)
+    assert c.get_market(mid)["status"] == "open"
+    with direct_vm.expect_revert("Timeout not reached"):
+        c.refund_after_timeout(mid)
+    direct_vm.warp(TIMEOUT_ISO)
+    direct_vm.sender = direct_bob  # anyone may trigger it
+    res = c.refund_after_timeout(mid)
+    assert res["outcome"] == "INVALID" and res["refund"] is True and res["timeout"] is True
+    _assert_full_refunds_once(direct_vm, c, mid, direct_alice, direct_bob, direct_charlie)
+    with direct_vm.expect_revert("already resolved"):
+        c.refund_after_timeout(mid)
+
+
+def test_timeout_refund_when_validators_never_agree(
+    direct_vm, direct_deploy, direct_alice, direct_bob, direct_charlie
+):
+    """Validators reject every leader answer (see test_validator_rejects_*), so on-chain no
+    resolve() is ever committed and the market stays OPEN. The timeout path still refunds."""
+    c, mid = _staked(direct_vm, direct_deploy, direct_alice, direct_bob, direct_charlie)
+    assert c.get_market(mid)["status"] == "open"
+    direct_vm.warp("2030-01-15T00:00:00Z")  # past deadline, inside GRACE
+    with direct_vm.expect_revert("Timeout not reached"):
+        c.refund_after_timeout(mid)
+    direct_vm.warp(TIMEOUT_ISO)
+    direct_vm.clear_mocks()  # no web, no LLM: the refund path must not need them
+    assert c.refund_after_timeout(mid)["outcome"] == "INVALID"
+    _assert_full_refunds_once(direct_vm, c, mid, direct_alice, direct_bob, direct_charlie)
+
+
+def test_resolve_after_timeout_skips_oracle(direct_vm, direct_deploy, direct_alice, direct_bob, direct_charlie):
+    c, mid = _staked(direct_vm, direct_deploy, direct_alice, direct_bob, direct_charlie)
+    direct_vm.warp(TIMEOUT_ISO)
+    # Malformed LLM + dead sources: resolve() must not call _judge() at all after GRACE.
+    _mock(direct_vm, {"answer": "garbage"}, pages={r".*example.*": "404"})
+    res = c.resolve(mid)
+    assert res["outcome"] == "INVALID" and res["timeout"] is True
+    _assert_full_refunds_once(direct_vm, c, mid, direct_alice, direct_bob, direct_charlie)
+
+
+def test_timeout_does_not_reopen_resolved_market(direct_vm, direct_deploy, direct_alice, direct_bob, direct_charlie):
+    c, mid = _staked(direct_vm, direct_deploy, direct_alice, direct_bob, direct_charlie)
+    _mock(direct_vm, {"outcome": "YES", "rationale": "S1."})
+    c.resolve(mid)
+    direct_vm.warp(TIMEOUT_ISO)
+    with direct_vm.expect_revert("already resolved"):
+        c.refund_after_timeout(mid)
+    direct_vm.sender = direct_alice
+    assert c.claim(mid) == 45 * GEN // 10  # winners keep their payout, no double path

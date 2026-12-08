@@ -25,6 +25,12 @@ agree on the answer before any GEN moves.
                        INVALID so funds can never be stuck.
        If every source is unreachable no LLM is called: that attempt counts as
        TOO_EARLY (a site can be down for an hour) and the same cap applies.
+  3b. refund_after_timeout(market_id)   (anyone, after deadline + GRACE)
+       Timeout refund path that never touches the oracle: if resolution keeps
+       failing (malformed model output, persistent validator disagreement,
+       sources down), the market becomes INVALID and every stake is
+       refundable. resolve() also checks the grace period BEFORE calling the
+       oracle, so a timed-out market always settles as INVALID.
   4. claim(market_id)
        Winners receive stake * pot / winning_pool. On INVALID (or when nobody
        backed the winning side) everyone gets their own stake back.
@@ -339,6 +345,9 @@ class OracleMarkets(gl.Contract):
         now = _now()
         if now < int(m.deadline):
             raise gl.vm.UserError("Deadline not reached")
+        if now >= int(m.deadline) + GRACE:
+            # Checked before _judge(): a failing oracle can never block refunds.
+            return self._settle_timeout(m, now)
         if int(m.attempts) > 0 and now < int(m.last_attempt) + RETRY_COOLDOWN:
             raise gl.vm.UserError("Retry cooldown: try again later")
 
@@ -363,6 +372,17 @@ class OracleMarkets(gl.Contract):
         m.refund_mode = outcome == INVALID or winning == 0
         return {"outcome": outcome, "rationale": m.rationale, "refund": m.refund_mode,
                 "reachable": res["reachable"]}
+
+    @gl.public.write
+    def refund_after_timeout(self, market_id: str) -> dict:
+        """Deterministic escape hatch: no web fetch, no LLM, no consensus on content."""
+        m = self._get(market_id)
+        if m.status != OPEN:
+            raise gl.vm.UserError("Market already resolved")
+        now = _now()
+        if now < int(m.deadline) + GRACE:
+            raise gl.vm.UserError("Timeout not reached")
+        return self._settle_timeout(m, now)
 
     @gl.public.write
     def claim(self, market_id: str) -> int:
@@ -408,6 +428,15 @@ class OracleMarkets(gl.Contract):
         return {"yes": int(p.yes), "no": int(p.no), "claimed": p.claimed, "payout": payout}
 
     # ----------------------------------------------------------- helpers
+    def _settle_timeout(self, m: Market, now: int) -> dict:
+        m.status = RESOLVED
+        m.outcome = INVALID
+        m.refund_mode = True
+        m.resolved_at = u256(now)
+        m.rationale = ("Resolution timed out: no final outcome within the grace period after the "
+                       "deadline, so the market is INVALID and every stake is refunded.")
+        return {"outcome": INVALID, "rationale": m.rationale, "refund": True, "timeout": True}
+
     def _get(self, market_id: str) -> Market:
         if market_id not in self.markets:
             raise gl.vm.UserError("Unknown market")

@@ -81,11 +81,18 @@ cd app && npm ci && npm run dev      # local
 npm run build                        # static build in app/dist (deployed by .github/workflows/pages.yml)
 ```
 
+## Timeout refund path
+
+If resolution keeps failing (malformed model output, persistent validator disagreement, unreachable sources),
+anyone can call `refund_after_timeout(market_id)` once `deadline + 30 days` has passed. It never fetches a page or
+calls the LLM: the market becomes INVALID and every staker reclaims their own stake once (`claimed` flag).
+`resolve()` checks the same grace period *before* calling the oracle, so a timed-out market always settles as INVALID.
+
 ## Tests & lint
 
 ```bash
 pip install -r requirements.txt
-pytest -q                                      # 21 passed (gltest direct mode, web + LLM mocked)
+pytest -q                                      # 25 passed (gltest direct mode, web + LLM mocked)
 genvm-lint check contracts/oracle_markets.py   # ✓ Lint passed, ✓ Validation passed
 ```
 
